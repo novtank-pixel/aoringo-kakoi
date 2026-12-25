@@ -30,6 +30,7 @@ const at = (s, c) => s.ps.findIndex(p => p.c === c);
 // マスごとの持ち主： 席 / -1＝だれの駒もいない / -2＝2人以上がいて、まだ決まっていない
 function regions(s) {
   const G = geo(s.N), own = new Array(G.C).fill(-3), id = new Array(G.C).fill(-1), list = [], who = new Array(G.C).fill(-1); for (const p of s.ps) who[p.c] = p.s;
+  if (s.phase === 'put') return { own: own.fill(-2), list: [], id };        // 駒を置いている間は、まだだれの庭でもない
   for (let a = 0; a < G.C; a++) {
     if (id[a] >= 0) continue; const q = [a]; id[a] = list.length; let o = -1;
     for (let i = 0; i < q.length; i++) { const c = q[i]; if (who[c] >= 0) o = o === -1 || o === who[c] ? who[c] : -2; for (let d = 0; d < 4; d++) { const e = G.ed[c * 4 + d]; if (e < 0 || s.wall[e]) continue; const v = G.nb[c * 4 + d]; if (id[v] < 0) { id[v] = list.length; q.push(v); } } }
