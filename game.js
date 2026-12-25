@@ -2,7 +2,7 @@
 // 決まりとコンピューター＝engine.js、部屋と通信＝room.js、盤の絵＝ban.js、人の絵＝hai.js、文＝words.js
 (() => {
 'use strict';
-const VER = 3, API_WEB = 'https://script.google.com/macros/s/AKfycbxyEZK94qgaRYNmC-yE2V4H6SVsZIW5AshIAG-s1clvBWzGXu5yfl2WziNFSReCWvOtMg/exec';                         // API_WEB＝公開した時の中継係の宛先（空の間は、公開ページでは「この1台で遊ぶ」だけ）
+const VER = 4, API_WEB = 'https://script.google.com/macros/s/AKfycbxyEZK94qgaRYNmC-yE2V4H6SVsZIW5AshIAG-s1clvBWzGXu5yfl2WziNFSReCWvOtMg/exec';                         // API_WEB＝公開した時の中継係の宛先（空の間は、公開ページでは「この1台で遊ぶ」だけ）
 const DEV = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), API = DEV ? '/api' : API_WEB;
 const E = KAKOI, CAST = HAI.CAST, TAU = Math.PI * 2, $ = id => document.getElementById(id);
 const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
@@ -195,7 +195,7 @@ function arrow(d) { const N = 'http://www.w3.org/2000/svg', s = document.createE
 const waiting = () => { const s = S(); return !s || s.phase === 'over' || isAuto(s.turn) ? -1 : s.turn; };
 const ARROW = [['左', 'M15 5 L7 12 L15 19'], ['上', 'M5 15 L12 7 L19 15'], ['下', 'M5 9 L12 17 L19 9'], ['右', 'M9 5 L17 12 L9 19']], DIR = [2, 3, 1, 0];
 function sync() {
-  if (screen === 'lobby') { lobby(); return; } const s = S(); if (!s) { if (screen === 'game') go('lobby'); return; } const w = waiting(), wk = s.seed + s.q + '/' + w; if (wk !== waitKey) { waitKey = wk; waitAt = now(); } const late = now() - waitAt > 45000, mt = myTurn();
+  if (screen === 'lobby') { lobby(); return; } const s = S(); if (!s) { if (screen === 'game') go('lobby'); return; } const w = waiting(), wk = s.seed + s.q + '/' + w; if (wk !== waitKey) { waitKey = wk; waitAt = now(); } const late = now() - waitAt > 60000, mt = myTurn();
   if (mt && chime !== wk) { chime = wk; if (s.phase !== 'put' || s.ps.length) snd.turn(); if (passing()) toast(label(me) + 'さんの番です'); }
   const k = [s.seed, s.q, s.phase, s.turn, JSON.stringify(ui), sentQ, late, mt, me, me >= 0 && s.seats[me].away, now() < holdUntil].join('|'); if (k === key) return; key = k;
   const A = $('act'), T = $('stat'); A.replaceChildren(); T.replaceChildren(); $('where').textContent = s.phase === 'put' ? '駒を置く' : s.phase === 'play' ? `のこり ${undecided(s)}マス` : ''; $('back').classList.toggle('on', me >= 0 && s.seats[me].away && s.phase !== 'over'); $('bSay').style.display = passing() ? 'none' : ''; if (me < 0 || s.phase === 'over') return;
