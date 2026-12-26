@@ -2,7 +2,7 @@
 // 決まりとコンピューター＝engine.js、部屋と通信＝room.js、盤の絵＝ban.js、人の絵＝hai.js、文＝words.js
 (() => {
 'use strict';
-const VER = 4, API_WEB = 'https://script.google.com/macros/s/AKfycbxyEZK94qgaRYNmC-yE2V4H6SVsZIW5AshIAG-s1clvBWzGXu5yfl2WziNFSReCWvOtMg/exec';                         // API_WEB＝公開した時の中継係の宛先（空の間は、公開ページでは「この1台で遊ぶ」だけ）
+const VER = 5, API_WEB = 'https://script.google.com/macros/s/AKfycbxyEZK94qgaRYNmC-yE2V4H6SVsZIW5AshIAG-s1clvBWzGXu5yfl2WziNFSReCWvOtMg/exec';                         // API_WEB＝公開した時の中継係の宛先（空の間は、公開ページでは「この1台で遊ぶ」だけ）
 const DEV = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), API = DEV ? '/api' : API_WEB;
 const E = KAKOI, CAST = HAI.CAST, TAU = Math.PI * 2, $ = id => document.getElementById(id);
 const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches);
@@ -296,5 +296,34 @@ function help() { const B = $('helpBox'); B.replaceChildren(el('h2', '', 'あそ
 size(); go('title'); requestAnimationFrame(frame);
 if (document.fonts && document.fonts.load) document.fonts.load('800 20px "Kaisei Decol"', '庭柵駒').then(() => { key = ''; lobbyKey = ''; }).catch(() => {});
 { const m = location.hash.match(/[#&]r=(\d{4})/); if (m) { invited = m[1]; history.replaceState(null, '', location.pathname + location.search); if (P.name && API) enter($('jGo'), m[1]); else $('msg').textContent = `なまえとキャラを決めて「部屋にはいる」を押してください（番号 ${m[1]}）`; } }
+// 画面が大きくなったまま戻らない時の守り。iPhone の Safari は「拡大しない」の指定を無視でき、いちど拡大すると読み直しても倍率が残る（別の宛先として開き直すと戻る）
+// 大きさは「枠の幅 ÷ 見えている幅」で見る（Safari の「文字を大きく」は枠ごと変わるので、ここには出ない）
+{
+  const vv = window.visualViewport, root = document.documentElement, zoomOf = () => vv && vv.width ? root.clientWidth / vv.width : 1, isBig = () => zoomOf() > 1.04;
+  const loose = DEV && /[?&]zoomok\b/.test(location.search);   // 手元の確認：わざと拡大できるようにして、戻り方を見る
+  if (loose) document.head.insertAdjacentHTML('beforeend', '<style>*{touch-action:auto!important}</style>');
+  // 1. つまんで拡大する動きを止める（大きくなってしまった後は、つまんで戻せるように通す）
+  for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, e => { if (!loose && !isBig()) e.preventDefault(); }, { passive: false });
+  document.addEventListener('touchmove', e => { if (!loose && e.cancelable && e.touches.length > 1 && !isBig()) e.preventDefault(); }, { passive: false });
+  // 2. 大きくなっていたら、開き直して戻す。勝負の途中なら、戻った後で同じ勝負（この1台・部屋）を開く
+  const mem = (k, v) => { try { if (v === undefined) return sessionStorage.getItem(k); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) { /* 覚えられない端末でも進む */ } return null; };
+  const fix = () => { mem('aokakoi_back', screen === 'title' || screen === 'join' ? null : link.local ? (link.log.some(e => e[0] === 'S') ? 'solo' : null) : link.r || null); const q = new URLSearchParams(location.search); q.set('z', Date.now() % 100000); location.replace(location.pathname + '?' + q + location.hash); };
+  // 自動で戻すのは1分に2回まで（うまく戻らない端末で、開き直しを繰り返さないため。覚えられない端末では自動にしない）
+  const tried = () => { try { const a = (sessionStorage.getItem('aokakoi_zoom') || '').split(',').filter(t => t && Date.now() - t < 60000); if (a.length >= 2) return true; a.push(Date.now()); sessionStorage.setItem('aokakoi_zoom', a.join(',')); return false; } catch (e) { return true; } };
+  // 題名の画面は、失う物がないので自動で戻す（なまえを打っている間・部屋へつないでいる間・あそびかたを開いている間は待つ）
+  const canAuto = () => screen === 'title' && document.activeElement !== $('name') && !$('jGo').disabled && !document.querySelector('.pop.on');
+  $('bigFix').addEventListener('click', fix);
+  let timer = 0;
+  const check = () => {
+    const big = isBig(), bar = $('bigbar'); root.classList.toggle('bigview', big); bar.classList.toggle('on', big); clearTimeout(timer); if (!big) return;
+    bar.style.transform = `translate(${vv.offsetLeft}px,${vv.offsetTop}px) scale(${1 / zoomOf()})`;
+    timer = setTimeout(() => { if (isBig() && canAuto() && !tried()) fix(); }, 700);
+  };
+  if (vv) { vv.addEventListener('resize', check); vv.addEventListener('scroll', check); $('name').addEventListener('blur', check); check(); }
+  // 開き直した後：宛先の印を消し、勝負の途中だったら同じ勝負を開く
+  if (/[?&]z=\d/.test(location.search)) { const q = new URLSearchParams(location.search); q.delete('z'); const s = q.toString(); history.replaceState(null, '', location.pathname + (s ? '?' + s : '') + location.hash); }
+  const back = mem('aokakoi_back'); mem('aokakoi_back', null);
+  if (back === 'solo') { const q = load('aokakoi_solo', null); if (q && q.id === P.id && q.log.some(e => e[0] === 'S')) resume(q); } else if (back && P.name && API) enter($('jGo'), back);
+}
 if (DEV) window.__game = { P, link, fx, E, play, act, solo, leave, enter, fin, finale, begin, back1, advise, commit, choose, get ui() { return ui; }, get S() { return S(); }, get me() { return me; }, get room() { return room; }, get screen() { return screen; }, get L() { return L; }, get pos() { return pos; }, get pred() { return pred; }, get holdUntil() { return holdUntil; }, myTurn, get D() { return D; } };
 })();
